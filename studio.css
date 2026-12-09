@@ -41,3 +41,9 @@ dialog{width:min(450px,92vw);max-height:85vh;overflow:auto;padding:20px;border:2
 .library-actions { display:flex; flex-wrap:wrap; gap:8px; }
 .import-error { margin:10px 0 0; font-size:13px; color:#933e2f; }
 .import-error:empty { display:none; }
+.score-delete { color:#854d3e; }
+.score-delete:hover,.delete-confirm { background:#fae2d6; border-color:#c89f91; }
+.score-recovery { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:10px 0; font-size:13px; }
+.score-recovery span { overflow-wrap:anywhere; }
+.score-recovery button,.library-entry .score-export { flex-shrink:0; min-height:36px; }
+@media(pointer:coarse){.score-recovery button,.library-entry button,.library-actions button{min-height:44px;}}

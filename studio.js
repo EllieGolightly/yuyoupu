@@ -16,9 +16,13 @@ const paths={
 };
 function icon(name){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+paths[name]+'</svg>';}
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-let songs=[],song;
-try{const data=readLibrary();songs=data.songs;song=songs.find(s=>s.id===data.current)||songs[0];}catch{}
-if(!song){song=createSong(true);songs.push(song);}
+let songs=[],song,lastDeleted=null,emptyLibrary=false;
+try{
+  const data=readLibrary();songs=data.songs;lastDeleted=data.lastDeleted??null;
+  song=songs.find(s=>s.id===data.current)||songs[0];
+  emptyLibrary=!song&&data.current===null;
+}catch{}
+if(!song)song=createSong(!emptyLibrary);
 const version=()=>song.versions[song.active];
 const totalSteps=()=>version().bars*PER_BAR;
 let activeId=version().tracks[0]?.id,selectedId=null,brush=brushFor(),layering=false,page=0;
@@ -33,19 +37,18 @@ const tickTime=()=>30/version().tempo;
 const rawPosition=()=>playing?originStep+(sound.ctx.currentTime-originTime)/tickTime():pausedStep;
 const wrap=n=>((n%totalSteps())+totalSteps())%totalSteps();
 const btn=(text,fn,cls='')=>{const b=document.createElement('button');b.textContent=text;b.className=cls;b.onclick=fn;return b;};
+function writeLibrary(data){
+  localStorage.setItem(STORE,JSON.stringify(data));
+  songs=data.songs;lastDeleted=data.lastDeleted??null;
+  $('saveState').innerHTML='<span></span>已存本机';
+}
 function save(current=song){
   try{
-    // Keep other songs, including ones edited in another rehearsal tab.
-    const byId=new Map(songs.map(s=>[s.id,s]));
-    const raw=localStorage.getItem(STORE);
-    if(raw)for(const other of JSON.parse(raw).songs){
-      if(other.id!==current.id)byId.set(other.id,other);
-    }
-    byId.set(current.id,current);
-    const merged=[...byId.values()];
-    localStorage.setItem(STORE,JSON.stringify({current:current.id,songs:merged}));
-    songs=merged;
-    $('saveState').innerHTML='<span></span>已存本机';
+    const data=readLibrary(),index=data.songs.findIndex(s=>s.id===current.id);
+    // A tab still showing an old score must not recreate a deleted entry.
+    if(index<0&&songs.some(s=>s.id===current.id))return false;
+    if(index<0)data.songs.push(current);else data.songs[index]=current;
+    data.current=current.id;writeLibrary(data);
     return true;
   }catch{if(current===song)$('saveState').textContent='本次未存盘';return false;}
 }
@@ -333,6 +336,19 @@ function loadSong(next,alreadySaved=false){
   if(!alreadySaved)save();
   render();
 }
+function openRemainingSong(data){
+  const next=data.songs.find(s=>s.id===data.current)||data.songs[0];
+  loadSong(next||createSong(false),true);
+  if(!next)$('saveState').textContent='空白曲谱';
+}
+window.addEventListener('storage',event=>{
+  if(event.key!==STORE||!event.newValue)return;
+  const data=readLibrary();
+  const lostCurrent=songs.some(s=>s.id===song.id)&&!data.songs.some(s=>s.id===song.id);
+  if(lostCurrent)openRemainingSong(data);
+  songs=data.songs;lastDeleted=data.lastDeleted??null;
+  if($('modal').open&&$('modalTitle').textContent==='我的曲谱')showLibrary();
+});
 function downloadScore(s){
   const blob=new Blob([serializeScore(s)],{type:'application/json;charset=utf-8'});
   const url=URL.createObjectURL(blob),link=document.createElement('a');
@@ -353,13 +369,55 @@ function importScoreFile(file){
     loadSong(next,true);$('modal').close();flash('已导入「'+next.name+'」');
   });
 }
+function changeLibraryEntry(id,restore=false){
+  try{
+    finishHeld();
+    const data=readLibrary();
+    if(restore){
+      const removed=data.lastDeleted;
+      if(removed?.song.id!==id){showLibrary();return;}
+      data.songs.splice(removed.index,0,removed.song);
+      data.current=id;delete data.lastDeleted;
+      writeLibrary(data);loadSong(removed.song,true);
+    }else{
+      const index=data.songs.findIndex(s=>s.id===id);
+      if(index<0){showLibrary();return;}
+      const [removed]=data.songs.splice(index,1);
+      data.lastDeleted={song:removed,index};
+      if(data.current===id||song.id===id)data.current=data.songs[0]?.id??null;
+      writeLibrary(data);
+      if(song.id===id)openRemainingSong(data);
+    }
+    showLibrary();
+  }catch{
+    const notice=$('modalBody').querySelector('[role="alert"]');
+    if(notice)notice.textContent='无法保存更改，请检查浏览器存储后重试。';
+  }
+}
+function confirmScoreRemoval(s){
+  const body=openModal('删除曲谱'),prompt=document.createElement('p');
+  prompt.textContent='删除「'+s.name+'」及其 A/B 版本？你可以在曲谱列表撤销最近一次删除。';
+  const actions=document.createElement('div');actions.className='library-actions';
+  const cancel=btn('取消',showLibrary,'action');
+  actions.append(cancel,btn('确认删除',()=>changeLibraryEntry(s.id),'action delete-confirm'));
+  const status=document.createElement('p');status.className='import-error';status.setAttribute('role','alert');
+  body.append(prompt,actions,status);cancel.focus();
+}
 function showLibrary(){
   const b=openModal('我的曲谱');for(const s of songs){
     const entry=document.createElement('div');entry.className='library-entry';
     const row=btn('',()=>{loadSong(s);$('modal').close();},'lib-row');
-    const title=document.createElement('strong');title.textContent=s.name;const meta=document.createElement('small');meta.textContent=s===song?'当前曲谱':'打开';row.append(title,meta);
+    const title=document.createElement('strong');title.textContent=s.name;const meta=document.createElement('small');meta.textContent=s.id===song.id?'当前曲谱':'打开';row.append(title,meta);
     const download=btn('导出',()=>downloadScore(s),'score-export');
-    download.setAttribute('aria-label','导出「'+s.name+'」');entry.append(row,download);b.appendChild(entry);
+    const remove=btn('删除',()=>confirmScoreRemoval(s),'score-export score-delete');
+    remove.setAttribute('aria-label','删除「'+s.name+'」');
+    download.setAttribute('aria-label','导出「'+s.name+'」');entry.append(row,download,remove);b.appendChild(entry);
+  }
+  if(lastDeleted){
+    const id=lastDeleted.song.id;
+    const recovery=document.createElement('div');recovery.className='score-recovery';
+    const message=document.createElement('span');message.textContent='已删除「'+lastDeleted.song.name+'」';
+    recovery.append(message,btn('撤销删除',()=>changeLibraryEntry(id,true),'score-export'));b.appendChild(recovery);
   }
   const actions=document.createElement('div');actions.className='library-actions';
   const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.hidden=true;
@@ -372,7 +430,7 @@ function showLibrary(){
     catch(error){status.textContent=error.message||'无法导入，请重新选择曲谱文件。';}
     finally{input.value='';openFile.disabled=false;}
   };
-  actions.append(btn('＋ 新建空白曲谱',()=>{const next=createSong(false);songs.push(next);loadSong(next);$('modal').close();rename();},'action'),openFile);
+  actions.append(btn('＋ 新建空白曲谱',()=>{loadSong(createSong(false));$('modal').close();rename();},'action'),openFile);
   b.append(actions,input,status);
 }
 function rename(){
@@ -467,4 +525,4 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{if(/^[1-7]$/.test(e.key))finishKey(Number(e.key));});
 window.addEventListener('blur',finishHeld);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)stop();});
-render();save();cursor(0);
+render();if(emptyLibrary)$('saveState').textContent='空白曲谱';else save();cursor(0);

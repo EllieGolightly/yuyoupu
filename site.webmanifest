@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Moyu Rehearsal · 鱼有谱",
+  "short_name": "鱼有谱",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#faf8ef",
+  "background_color": "#faf8ef",
+  "icons": [
+    { "src": "./assets/icons/cuttlefish-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icons/cuttlefish-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icons/cuttlefish-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
