@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#faf8ef"><title>鱼有谱 · 摸鱼排练室</title>
+<link rel="icon" href="assets/fish.png"><link rel="stylesheet" href="studio.css">
+<script defer src="sound.js"></script><script defer src="score.js"></script><script defer src="studio.js"></script>
+</head>
+<body>
+<header class="top"><div class="top-inner">
+  <div class="brand"><img src="assets/fish.png" alt=""><strong>鱼有谱</strong></div>
+  <nav aria-label="主导航"><button class="nav-active" id="studioNav"><i data-icon="sliders"></i>排练室</button><button id="libraryNav"><i data-icon="library"></i>我的曲谱</button></nav>
+  <button class="help" id="helpBtn"><i data-icon="help"></i><span>玩法指南</span></button>
+</div></header>
+<main>
+<section class="hero"><div><h1>摸鱼排练室<span class="period">.</span></h1><p>写一段旋律，让吉他、贝斯和鼓一起合个拍。</p></div><img class="band" src="assets/band.png" alt="三条像素小鱼组成的吉他、贝斯和鼓乐队"></section>
+<section class="workbench panel" aria-label="乐队编曲台">
+  <div class="song-head"><div class="song-title"><span class="score-icon"><i data-icon="music"></i></span><button id="renameBtn" title="修改曲名"><strong id="songName"></strong><i data-icon="pencil"></i></button></div>
+   <div class="head-right"><span id="saveState" class="saved"><span></span>已存本机</span><span class="head-rule"></span><button id="undo" class="tiny" title="撤销" aria-label="撤销"><i data-icon="undo"></i></button><button id="redo" class="tiny" title="重做" aria-label="重做"><i data-icon="redo"></i></button></div>
+  </div>
+  <div class="transport">
+    <div class="transport-main"><button id="play" class="play"><i data-icon="play"></i><b>播放</b></button><button id="restart" class="transport-icon" title="回到开头" aria-label="回到开头"><i data-icon="back"></i></button><button id="loop" class="transport-icon toggle active" title="循环播放" aria-label="循环播放" aria-pressed="true"><i data-icon="loop"></i></button><button id="record" class="transport-icon toggle" title="录入数字键演奏" aria-label="录入数字键演奏" aria-pressed="false"><i data-icon="record"></i></button></div>
+    <div class="timing"><label class="bpm"><i data-icon="tempo"></i><input type="number" id="tempo" min="45" max="200" value="104" aria-label="速度 BPM"><span>BPM</span></label><span class="meter">4/4</span></div>
+    <div class="versions"><span>版本对比</span><div class="seg"><button id="verA" aria-label="版本 A">A</button><button id="verB" aria-label="版本 B，首次使用会复制 A">B</button></div></div>
+  </div>
+  <div class="arrange-bar"><label>乐曲长度 <select id="bars" aria-label="乐曲长度"></select></label><button id="addTrack" class="add-track">＋ 添加音轨</button><div id="pager" hidden><button id="pagePrev" aria-label="前四小节">‹</button><output id="pageLabel"></output><button id="pageNext" aria-label="后四小节">›</button></div></div>
+  <div class="timeline-scroll" tabindex="0" aria-label="乐曲时间线，可横向滚动"><div class="timeline" id="timeline">
+    <div class="ruler-label"><i data-icon="tracks"></i>音轨</div><div class="ruler" id="ruler"></div>
+    <div id="trackContents"></div><div class="cursor-field"><div class="playhead" id="playhead"></div></div>
+  </div></div>
+  <div id="emptyTracks" hidden>还没有音轨，点「添加音轨」选第一件乐器。</div><div class="timeline-foot"><span><i data-icon="pointer"></i><span id="timelineTip">点空格放音符，点音符编辑</span></span><span class="position" id="position">01 : 01</span></div>
+</section>
+<section class="inspector panel" id="inspector" aria-label="乐器编辑器">
+  <div class="ins-head"><div class="ins-title"><span class="status-light"></span><h2 id="insTitle">吉他演奏台</h2></div><div class="ins-actions"><button id="trackSettings" class="track-settings" title="换音色或移除这条音轨" aria-label="音轨设置"><i data-icon="sliders"></i></button><span id="editState"></span><button id="clearSelect" class="icon-btn" title="取消选中" aria-label="取消选中" hidden><i data-icon="x"></i></button><button id="removeNote" class="delete-note" title="删除选中音符（Delete / Backspace）" hidden><i data-icon="trash"></i>删除音符</button></div></div>
+  <div id="pitched"><div class="instrument-layout">
+    <div class="keyboard-wrap"><div class="field-label"><span>简谱音阶</span><small>1 = C</small></div><div id="keys" class="keys"></div><div id="layerRow" hidden><button id="stack" aria-pressed="false">＋ 叠音</button><span id="stackHint"></span><div id="sameStep"></div></div></div>
+    <div class="parameters"><div class="param"><span>八度</span><div class="stepper"><button id="octDown" aria-label="降一个八度">−</button><output id="oct">0</output><button id="octUp" aria-label="升一个八度">＋</button></div><button id="accidental" class="accidental" title="切换原音、升半音、降半音">♮</button></div>
+    <div class="param"><span>时值</span><div class="lengths" id="lengths"></div></div></div>
+  </div><div class="chord-row"><span>快捷和弦</span><div id="chords"></div></div></div>
+  <div id="percussion" hidden><p class="drum-instruction">点击格子开关鼓点。每一列是半拍。</p><div class="drum-scroll"><div id="drumGrid"></div></div></div>
+</section>
+<div class="shortcuts"><span><kbd>Space</kbd> 播放 / 暂停</span><span><kbd>1</kbd> – <kbd>7</kbd> 演奏</span><span><kbd>Delete</kbd> 删除选中音符</span></div>
+</main>
+<dialog id="modal"><div class="dialog-top"><h2 id="modalTitle"></h2><button id="modalClose" class="icon-btn" aria-label="关闭"><i data-icon="x"></i></button></div><div id="modalBody"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+</body></html>
